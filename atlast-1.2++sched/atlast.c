@@ -1666,6 +1666,59 @@ prim athConnect() {
     Push=exitStatus;
 }
 
+//
+// Connect to a Unix domain stream socket.
+// Stack: path -- sock flag
+//
+prim athUnixConnect() {
+    const char         *path;
+    int                 sock1 = -1;
+    int                 exitStatus = 0;
+    struct sockaddr_un  addr;
+    size_t              pathLen;
+
+    Sl(1);
+    So(1);
+
+    path = (const char *)S0;
+    Pop;
+
+    if (path == NULL || path[0] == '\0') {
+        errno = EINVAL;
+        Push = -1;
+        Push = -1;
+        return;
+    }
+
+    pathLen = strlen(path);
+    if (pathLen >= sizeof(addr.sun_path)) {
+        errno = ENAMETOOLONG;
+        Push = -1;
+        Push = -1;
+        return;
+    }
+
+    memset(&addr, 0, sizeof(addr));
+    addr.sun_family = AF_UNIX;
+    memcpy(addr.sun_path, path, pathLen + 1);
+
+    sock1 = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (sock1 < 0) {
+        exitStatus = -1;
+    } else {
+        if (connect(sock1, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+            int saved_errno = errno;
+            close(sock1);
+            errno = saved_errno;
+            sock1 = -1;
+            exitStatus = -1;
+        }
+    }
+
+    Push = sock1;
+    Push = exitStatus;
+}
+
 prim athClose() {
     int             sock;
 
@@ -7099,6 +7152,7 @@ static struct primfcn primt[] = {
     {"0KV-LOAD", DB_load},
 #ifdef SOCKET
 	{(char *)"0SOCKET-CONNECT", athConnect},
+	{(char *)"0UNIX-CONNECT", athUnixConnect},
 	{(char *)"0SOCKET-CLOSE",athClose},
 	{(char *)"0SOCKET-SEND",athSend},
 	{(char *)"0SOCKET-RECV",athRecv},

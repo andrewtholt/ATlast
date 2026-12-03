@@ -1,0 +1,95 @@
+( Example client demonstrating UNIX-CONNECT with SOCKET-SEND, SOCKET-POLL, )
+( SOCKET-RECV, SOCKET-CLOSE, and ERRNO.                                    )
+(                                                                          )
+( Usage:                                                                   )
+(   1. Start a Unix domain stream server, e.g. with socat:                 )
+(        socat UNIX-LISTEN:/tmp/atlast-unix.sock,fork EXEC:cat             )
+(      or Python, listening on /tmp/atlast-unix.sock and replying "+PONG".  )
+(   2. Run in ATLAST:                                                      )
+(        ./atlast -I TestSocket/unixSocketClient.atl                       )
+(      then enter: main                                                    )
+(      Or pass a custom socket path with:                                  )
+(        ./atlast -p "/path/to/socket" -I TestSocket/unixSocketClient.atl  )
+
+-1 constant true
+0 constant false
+
+108 constant /sun-path
+/sun-path string sockpath
+
+variable ?server-ok
+
+256 constant /buflen
+/buflen string reply
+
+variable sock
+variable ?init-run
+
+: init
+    ?init-run @ 0= if
+        argc 0> if
+            0 argn
+            pad sockpath strcpy
+        else
+            "/tmp/atlast-unix.sock" sockpath strcpy
+        then
+        -1 ?init-run !
+    then
+;
+
+: +pong
+    true ?server-ok !
+;
+
+: ping
+    "PING\n" dup strlen sock @ socket-send 0<> if
+        drop
+        "Send failed, errno=" type errno . cr
+        sock @ socket-close
+        abort
+    then
+    drop
+
+    sock @ 1 socket-poll 0= if
+        "Poll timed out waiting for reply\n" type
+        sock @ socket-close
+        abort
+    then
+    drop
+
+    reply /buflen sock @ socket-recv
+    dup 0 <= if
+        drop
+        "Recv failed or EOF, errno=" type errno . cr
+        sock @ socket-close
+        abort
+    then
+
+    "Received (" type . " bytes): " type reply type cr
+    reply evaluate drop
+;
+
+: main
+    false ?server-ok !
+    init
+
+    "Connecting to " type sockpath type cr
+    sockpath unix-connect 0= if
+        sock !
+    else
+        drop
+        "Failed to connect, errno=" type errno . cr
+        abort
+    then
+
+    ping
+
+    sock @ socket-close
+
+    ?server-ok @ false = if
+        "Ping failed.\n" type
+        abort
+    else
+        "Server OK.\n" type
+    then
+;

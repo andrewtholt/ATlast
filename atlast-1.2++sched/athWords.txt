@@ -212,9 +212,16 @@ Description:
 	Return a new socket end point.
 
 Name:	socket-connect
-Stack:	hostname len port -- sock flag
+Stack:	hostname port -- sock flag
 Description:
 	Connect to a socket.
+
+Name:	unix-connect
+Stack:	path -- sock flag
+Description:
+	Connect to a Unix domain stream socket at path. Returns sock and 0 on
+	success, or -1 and -1 (with errno set) on failure. Use socket-send,
+	socket-recv, socket-poll, and socket-close on the returned socket.
 
 Name:	socket-bind
 Stack:	port socket -- flag
